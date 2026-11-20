@@ -18,6 +18,7 @@ return new class extends Migration
             $table->String('u_email');
             $table->String('u_nic');
             $table->String('u_tele');
+            $table->String('u_password');
             $table->timestamps();    
             
             });

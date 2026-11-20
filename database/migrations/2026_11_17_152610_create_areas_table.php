@@ -11,14 +11,17 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('areas', function (Blueprint $table) {
-            $table->id('a_id');
-            $table->string('area_name');
-            $table->decimal('center_latitude', 10, 8)->nullable();
-            $table->decimal('center_longitude', 11, 8)->nullable();
-            $table->foreignId('m_id')->constrained('municipal_councils','m_id')->onDelete('cascade');
-            $table->timestamps();
-        });
+       Schema::create('areas', function (Blueprint $table) {
+    $table->id('a_id');
+    $table->foreignId('m_id')->constrained('municipal_councils', 'm_id')->onDelete('cascade');
+    $table->string('area_name');
+    
+    // Area Center Coordinates
+    $table->decimal('latitude', 10, 8)->nullable();
+    $table->decimal('longitude', 11, 8)->nullable();
+    
+    $table->timestamps();
+});
     }
 
     /**

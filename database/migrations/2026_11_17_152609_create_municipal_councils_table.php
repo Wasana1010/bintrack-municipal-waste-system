@@ -11,12 +11,16 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::create('municipal_councils', function (Blueprint $table) {
-            $table->id('m_id');
-            $table->String('council_name');
-            $table->timestamps();
-           
-        });
+   Schema::create('municipal_councils', function (Blueprint $table) {
+    $table->id('m_id');
+    $table->string('council_name');
+    
+    // Municipal Council Center Coordinates
+    $table->decimal('latitude', 10, 8)->nullable();
+    $table->decimal('longitude', 11, 8)->nullable();
+    
+    $table->timestamps();
+});
     }
 
     /**
