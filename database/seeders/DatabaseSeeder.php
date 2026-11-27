@@ -9,36 +9,36 @@ use Illuminate\Support\Facades\Hash;
 class DatabaseSeeder extends Seeder
 {
     /**
-     * Seed the application's database.
+     * Seed the application's database with authentic Galle Municipal Council data.
      */
     public function run(): void
     {
-        // 1. Create Municipal Council with Coordinates
+        // 1. Galle Municipal Council (Kadawath Sathara Division)
         $councilId = DB::table('municipal_councils')->insertGetId([
-            'council_name' => 'Galle Municipal Council',
+            'council_name' => 'Galle Municipal Council (Kadawath Sathara)',
             'latitude' => 6.0367,
             'longitude' => 80.2170,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
 
-        // 2. Create System Admin
+        // 2. System Admin Officer
         DB::table('admins')->insert([
             'm_id' => $councilId,
             'u_name' => 'Wasana',
             'u_email' => 'wasana@gmail.com',
-            'u_password' => Hash::make('wasana123'),
             'u_nic' => '123456789V',
             'u_tele' => '0771234567',
+            'u_password' => Hash::make('wasana123'),
             'created_at' => now(),
             'updated_at' => now(),
         ]);
 
-        // 3. Create Municipal Operational Areas with Coordinates
-        $galleFortId = DB::table('areas')->insertGetId([
+        // 3. Real Municipal Operational Areas under Galle Kadawath Sathara
+        $centralAreaId = DB::table('areas')->insertGetId([
             'm_id' => $councilId,
-            'area_name' => 'Galle Fort',
-            'latitude' => 6.0300,
+            'area_name' => 'Galle Central (Kadawath Sathara)',
+            'latitude' => 6.0367,
             'longitude' => 80.2170,
             'created_at' => now(),
             'updated_at' => now(),
@@ -46,103 +46,119 @@ class DatabaseSeeder extends Seeder
 
         $karapitiyaId = DB::table('areas')->insertGetId([
             'm_id' => $councilId,
-            'area_name' => 'Karapitiya',
+            'area_name' => 'Karapitiya Urban Sector',
             'latitude' => 6.0650,
             'longitude' => 80.2280,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
 
-        //create citizen with hashed password
+        $dadallaId = DB::table('areas')->insertGetId([
+            'm_id' => $councilId,
+            'area_name' => 'Dadalla Coastal Sector',
+            'latitude' => 6.0520,
+            'longitude' => 80.1980,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
 
-       $citizenId = DB::table('citizens')->insertGetId([
-            'a_id' => $galleFortId,
+        $magalleId = DB::table('areas')->insertGetId([
+            'm_id' => $councilId,
+            'area_name' => 'Magalle - Katugoda Sector',
+            'latitude' => 6.0310,
+            'longitude' => 80.2350,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        // 4. Sample Registered Citizen in Galle Central
+        $citizenId = DB::table('citizens')->insertGetId([
+            'a_id' => $centralAreaId,
             'c_name' => 'Thilini',
             'c_nic' => '987654321V',
             'c_tele' => '0779876543',
-            'c_passward' => Hash::make('thilini123'), 
-            'c_address' => 'No 42, Church Street, Galle Fort',
+            'c_passward' => Hash::make('thilini123'),
+            'c_address' => 'No 54, Main Street, Galle Central',
             'c_email' => 'thilini@gmail.com',
             'created_at' => now(),
             'updated_at' => now(),
         ]);
 
-        // 5. Create Complaint Categories
+        // 5. Complaint Categories
         $catId1 = DB::table('categories')->insertGetId([
             'cat_name' => 'Missed Waste Collection',
-            'cat_description' => 'Garbage truck did not arrive on scheduled time',
+            'cat_description' => 'Garbage compactor truck did not arrive on scheduled round',
             'created_at' => now(),
             'updated_at' => now(),
         ]);
 
         $catId2 = DB::table('categories')->insertGetId([
             'cat_name' => 'Overflowing Public Bin',
-            'cat_description' => 'Public bin is completely full and spilling',
+            'cat_description' => 'Commercial waste bin is overflowing onto public road',
             'created_at' => now(),
             'updated_at' => now(),
         ]);
 
-        // 6. Register Waste Collection Vehicle
+        // 6. Registered Compactor Truck
         $vehicleId = DB::table('vehicles')->insertGetId([
-            'v_number' => 'SP-GA-4592',
-            'v_type' => 'Compactor Truck (5T)',
-            'v_model' => 'Yamaha',
+            'vehicle_number' => 'SP-GA-4592',
+            'type' => 'Compactor Truck (5T)',
             'created_at' => now(),
             'updated_at' => now(),
         ]);
 
-        // 7. Define Vehicle Route Coordinates for Map Simulation
-        $routePoints = [
-            ['lat' => 6.0270, 'lng' => 80.2170],
-            ['lat' => 6.0285, 'lng' => 80.2175],
-            ['lat' => 6.0300, 'lng' => 80.2160],
-            ['lat' => 6.0315, 'lng' => 80.2150],
-            ['lat' => 6.0330, 'lng' => 80.2165],
-            ['lat' => 6.0320, 'lng' => 80.2185],
-            ['lat' => 6.0305, 'lng' => 80.2195],
-            ['lat' => 6.0280, 'lng' => 80.2185],
+        // 7. Authentic Galle Kadawath Sathara Main Route GPS Points
+        $galleCityRoute = [
+            ['lat' => 6.0360, 'lng' => 80.2140], // Galle Central Depot / Colombo Road
+            ['lat' => 6.0380, 'lng' => 80.2165], // Near Galle Bus Stand
+            ['lat' => 6.0395, 'lng' => 80.2190], // Main Street Commercial Strip
+            ['lat' => 6.0420, 'lng' => 80.2215], // Wakwella Road Junction
+            ['lat' => 6.0450, 'lng' => 80.2240], // Towards Kaluwella
+            ['lat' => 6.0425, 'lng' => 80.2260], // Weliwatta Road
+            ['lat' => 6.0385, 'lng' => 80.2230], // Hospital Junction
+            ['lat' => 6.0360, 'lng' => 80.2140], // Return to Depot
         ];
 
         DB::table('routes')->insert([
             'v_id' => $vehicleId,
-            'r_name' => 'Galle Fort Standard Loop',
-            'route_points' => json_encode($routePoints),
+            'route_name' => 'Galle Kadawath Sathara City Loop',
+            'route_points' => json_encode($galleCityRoute),
             'created_at' => now(),
             'updated_at' => now(),
         ]);
 
-        // 8. Create Waste Collection Schedule
+        // 8. Waste Collection Schedule
         DB::table('schedules')->insert([
-            'a_id' => $galleFortId,
+            'a_id' => $centralAreaId,
             'v_id' => $vehicleId,
-            'she_date' => now()->toDateString(),
-            'start_time' => '08:00:00',
+            'date' => now()->toDateString(),
+            'start_time' => '07:30:00',
             'end_time' => '11:00:00',
             'status' => 'Scheduled',
             'created_at' => now(),
             'updated_at' => now(),
         ]);
 
-        // 9. Initial Simulated Vehicle Tracking Point
+        // 9. Initial Tracking Point
         DB::table('trackings')->insert([
             'v_id' => $vehicleId,
-            'latitude' => 6.0270,
-            'longitude' => 80.2170,
-            't_date' => now()->toDateString(),
-            't_time' => now()->toTimeString(),
+            'latitude' => 6.0360,
+            'longitude' => 80.2140,
+            'date' => now()->toDateString(),
+            'time' => now()->toTimeString(),
             'created_at' => now(),
             'updated_at' => now(),
         ]);
     
-        // 10. Create Sample Citizen Complaint
+        // 10. Real-world Sample Complaint
         DB::table('complaints')->insert([
             'c_id' => $citizenId,
-            'a_id' => $galleFortId,
+            'a_id' => $centralAreaId,
             'cat_id' => $catId2,
-            'co_description' => 'Garbage pile spilled onto road near church gate.',
-            'co_image' => null,
-            'co_latitude' => 6.0315,
-            'co_longitude' => 80.2150,
+            'description' => 'Public bin overflow near Galle Main Market road.',
+            'image' => null,
+            'latitude' => 6.0385,
+            'longitude' => 80.2190,
             'status' => 'Pending',
             'created_at' => now(),
             'updated_at' => now(),
