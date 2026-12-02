@@ -2,74 +2,439 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 
 class AdminController extends Controller
 {
+    // ─── AUTH ────────────────────────────────────────────────────────────────
+
+    public function showLoginForm()
+    {
+        if (session('admin_id')) {
+            return redirect()->route('admin.dashboard');
+        }
+        return view('admin.login');
+    }
+
+    public function login(Request $request)
+    {
+        $request->validate([
+            'email'    => 'required|email',
+            'password' => 'required',
+        ]);
+
+        $admin = DB::table('admins')->where('u_email', $request->email)->first();
+
+        if (!$admin) {
+            return back()->withErrors(['email' => 'No account found with this email.'])->withInput();
+        }
+
+        $ok = Hash::check($request->password, $admin->u_password)
+           || $request->password === $admin->u_password;
+
+        if (!$ok) {
+            return back()->withErrors(['password' => 'Incorrect password.'])->withInput();
+        }
+
+        $council = DB::table('municipal_councils')->where('m_id', $admin->m_id)->first();
+
+        session([
+            'admin_id'           => $admin->u_id,
+            'admin_name'         => $admin->u_name,
+            'admin_email'        => $admin->u_email,
+            'admin_m_id'         => $admin->m_id,
+            'admin_council_name' => $council->council_name ?? 'Municipal Council',
+        ]);
+
+        return redirect()->route('admin.dashboard')->with('success', 'Welcome, ' . $admin->u_name . '!');
+    }
+
+    public function logout()
+    {
+        session()->forget(['admin_id', 'admin_name', 'admin_email', 'admin_m_id', 'admin_council_name']);
+        return redirect()->route('admin.login')->with('success', 'Logged out successfully.');
+    }
+
+    // ─── DASHBOARD ───────────────────────────────────────────────────────────
+
     public function dashboard()
     {
-        // 1. Get basic details from database
-        $council = DB::table('municipal_councils')->first();
-        $admin = DB::table('admins')->first();
-        $vehicles = DB::table('vehicles')->get();
-        $complaints = DB::table('complaints')->get();
-        $schedules = DB::table('schedules')->get();
-        $route = DB::table('routes')->first();
+        if (!session('admin_id')) {
+            return redirect()->route('admin.login')->with('error', 'Please log in first.');
+        }
 
-        // 2. Send all data to the View
+        $admin      = DB::table('admins')->where('u_id', session('admin_id'))->first();
+        $councils   = DB::table('municipal_councils')->get();
+        $areas      = DB::table('areas')->get();
+        $vehicles   = DB::table('vehicles')->get();
+        $categories = DB::table('categories')->get();
+        $complaints = DB::table('complaints')->orderBy('co_id', 'desc')->get();
+        $schedules  = DB::table('schedules')->orderBy('she_id', 'desc')->get();
+        $boundary   = cache()->get('boundary_' . session('admin_m_id', 1), []);
+
+        $stats = [
+            'total_complaints'   => DB::table('complaints')->count(),
+            'pending_complaints' => DB::table('complaints')->where('status', 'Pending')->count(),
+            'total_vehicles'     => DB::table('vehicles')->count(),
+            'active_vehicles'    => DB::table('vehicles')->count(),
+            'total_areas'        => DB::table('areas')->count(),
+            'total_schedules'    => DB::table('schedules')->count(),
+        ];
+
         return view('admin.dashboard', compact(
-            'council',
-            'admin',
-            'vehicles',
-            'complaints',
-            'schedules',
-            'route'
+            'admin', 'councils', 'areas', 'vehicles',
+            'categories', 'complaints', 'schedules', 'stats', 'boundary'
         ));
     }
 
-            // Save New Waste Collection Schedule
-    public function storeSchedule(\Illuminate\Http\Request $request)
+    // ─── MY ACCOUNT ──────────────────────────────────────────────────────────
+
+    public function updateAccount(Request $request)
     {
+        if (!session('admin_id')) {
+            return redirect()->route('admin.login');
+        }
+
         $request->validate([
-            'a_id' => 'required',
-            'v_id' => 'required',
-            'date' => 'required',
-            'start_time' => 'required',
-            'end_time' => 'required',
+            'name'  => 'required',
+            'email' => 'required|email',
         ]);
 
-        // Save directly into schedules table using she_date
-        \Illuminate\Support\Facades\DB::table('schedules')->insert([
-            'a_id' => $request->a_id,
-            'v_id' => $request->v_id,
-            'she_date' => $request->date, 
-            'start_time' => $request->start_time,
-            'end_time' => $request->end_time,
-            'status' => 'Scheduled',
+        $data = [
+            'u_name'  => $request->name,
+            'u_email' => $request->email,
+            'u_tele'  => $request->tele ?? '',
+        ];
+
+        if ($request->filled('password')) {
+            $data['u_password'] = Hash::make($request->password);
+        }
+
+        DB::table('admins')->where('u_id', session('admin_id'))->update($data);
+        session(['admin_name' => $request->name, 'admin_email' => $request->email]);
+
+        return back()->with('success', 'Account updated successfully!');
+    }
+
+    public function storeAdmin(Request $request)
+    {
+        if (!session('admin_id')) {
+            return redirect()->route('admin.login');
+        }
+
+        $request->validate([
+            'name'     => 'required',
+            'email'    => 'required|email|unique:admins,u_email',
+            'password' => 'required|min:6',
+            'mid'      => 'required',
+        ]);
+
+        DB::table('admins')->insert([
+            'u_name'     => $request->name,
+            'u_email'    => $request->email,
+            'u_password' => Hash::make($request->password),
+            'u_nic'      => $request->nic ?: ('NIC-' . time()),
+            'u_tele'     => $request->tele ?? '',
+            'm_id'       => $request->mid,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
 
-        return redirect()->route('admin.dashboard')->with('success', 'New Schedule created successfully!');
+        return back()->with('success', 'New admin added!');
     }
 
-           
+    // ─── COMPLAINTS ──────────────────────────────────────────────────────────
 
-        //update compaint status to resolved
-
-        public function resolveComplaint($id)
-        {
-            //update ststus column
-
-            \Illuminate\Support\Facades\DB::table('complaints')
-            ->where('co_id',$id)
-            ->update([
-                'status'=>'Resolved',
-                'updated_at'=>now(),
-            ]);
-
-            //redirect back to dshboard after success
-
-            return redirect()->route('admin.dashboard')->with('success','Complaint marked as Resolved Successfully');
+    public function updateComplaint(Request $request, $id)
+    {
+        if (!session('admin_id')) {
+            return redirect()->route('admin.login');
         }
-}
+
+        DB::table('complaints')->where('co_id', $id)->update([
+            'status' => $request->status,
+        ]);
+
+        return back()->with('success', 'Complaint status updated.');
+    }
+
+    // ─── VEHICLES ────────────────────────────────────────────────────────────
+
+    public function storeVehicle(Request $request)
+    {
+        if (!session('admin_id')) {
+            return redirect()->route('admin.login');
+        }
+
+        $request->validate([
+            'v_number' => 'required',
+            'v_type'   => 'required',
+            'v_model'  => 'required',
+        ]);
+
+        DB::table('vehicles')->insert([
+            'v_number'   => $request->v_number,
+            'v_type'     => $request->v_type,
+            'v_model'    => $request->v_model,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return back()->with('success', 'Vehicle added!');
+    }
+
+    public function deleteVehicle($id)
+    {
+        if (!session('admin_id')) {
+            return redirect()->route('admin.login');
+        }
+
+        DB::table('vehicles')->where('v_id', $id)->delete();
+        return back()->with('success', 'Vehicle deleted.');
+    }
+
+    public function updateVehicle(Request $request, $id)
+    {
+        if (!session('admin_id')) {
+            return redirect()->route('admin.login');
+        }
+
+        $request->validate([
+            'v_number' => 'required',
+            'v_type'   => 'required',
+            'v_model'  => 'required',
+        ]);
+
+        DB::table('vehicles')->where('v_id', $id)->update([
+            'v_number'   => $request->v_number,
+            'v_type'     => $request->v_type,
+            'v_model'    => $request->v_model,
+            'updated_at' => now(),
+        ]);
+
+        return back()->with('success', 'Vehicle updated!');
+    }
+
+    // ─── SCHEDULES ───────────────────────────────────────────────────────────
+
+    public function storeSchedule(Request $request)
+    {
+        if (!session('admin_id')) {
+            return redirect()->route('admin.login');
+        }
+
+        $request->validate([
+            'v_id'       => 'required',
+            'a_id'       => 'required',
+            'she_date'   => 'required|date',
+            'start_time' => 'required',
+            'end_time'   => 'required',
+        ]);
+
+        DB::table('schedules')->insert([
+            'v_id'       => $request->v_id,
+            'a_id'       => $request->a_id,
+            'she_date'   => $request->she_date,
+            'start_time' => $request->start_time,
+            'end_time'   => $request->end_time,
+            'Status'     => 'Scheduled',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return back()->with('success', 'Schedule added!');
+    }
+
+    public function updateSchedule(Request $request, $id)
+    {
+        if (!session('admin_id')) {
+            return redirect()->route('admin.login');
+        }
+
+        DB::table('schedules')->where('she_id', $id)->update([
+            'v_id'       => $request->v_id,
+            'a_id'       => $request->a_id,
+            'she_date'   => $request->she_date,
+            'start_time' => $request->start_time,
+            'end_time'   => $request->end_time,
+            'Status'     => $request->status ?? 'Scheduled',
+            'updated_at' => now(),
+        ]);
+
+        return back()->with('success', 'Schedule updated.');
+    }
+
+    public function deleteSchedule($id)
+    {
+        if (!session('admin_id')) {
+            return redirect()->route('admin.login');
+        }
+
+        DB::table('schedules')->where('she_id', $id)->delete();
+        return back()->with('success', 'Schedule deleted.');
+    }
+
+    // ─── AREAS ───────────────────────────────────────────────────────────────
+
+    public function storeArea(Request $request)
+    {
+        if (!session('admin_id')) {
+            return redirect()->route('admin.login');
+        }
+
+        $request->validate([
+            'area_name' => 'required',
+            'm_id'      => 'required',
+        ]);
+
+        DB::table('areas')->insert([
+            'area_name'  => $request->area_name,
+            'm_id'       => $request->m_id,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return back()->with('success', 'Area added!');
+    }
+
+    public function deleteArea($id)
+    {
+        if (!session('admin_id')) {
+            return redirect()->route('admin.login');
+        }
+
+        DB::table('areas')->where('a_id', $id)->delete();
+        return back()->with('success', 'Area deleted.');
+    }
+
+    public function updateArea(Request $request, $id)
+    {
+        if (!session('admin_id')) {
+            return redirect()->route('admin.login');
+        }
+
+        $request->validate([
+            'area_name' => 'required',
+            'm_id'      => 'required',
+        ]);
+
+        DB::table('areas')->where('a_id', $id)->update([
+            'area_name'  => $request->area_name,
+            'm_id'       => $request->m_id,
+            'updated_at' => now(),
+        ]);
+
+        return back()->with('success', 'Area updated!');
+    }
+
+    // ─── CATEGORIES ──────────────────────────────────────────────────────────
+
+    public function storeCategory(Request $request)
+    {
+        if (!session('admin_id')) {
+            return redirect()->route('admin.login');
+        }
+
+        $request->validate(['cat_name' => 'required']);
+
+        DB::table('categories')->insert([
+            'cat_name'   => $request->cat_name,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return back()->with('success', 'Category added!');
+    }
+
+    public function deleteCategory($id)
+    {
+        if (!session('admin_id')) {
+            return redirect()->route('admin.login');
+        }
+
+        DB::table('categories')->where('cat_id', $id)->delete();
+        return back()->with('success', 'Category deleted.');
+    }
+
+    public function updateCategory(Request $request, $id)
+    {
+        if (!session('admin_id')) {
+            return redirect()->route('admin.login');
+        }
+
+        $request->validate(['cat_name' => 'required']);
+
+        DB::table('categories')->where('cat_id', $id)->update([
+            'cat_name'   => $request->cat_name,
+            'updated_at' => now(),
+        ]);
+
+        return back()->with('success', 'Category updated!');
+    }
+
+    // ─── COUNCILS ────────────────────────────────────────────────────────────
+
+    public function storeCouncil(Request $request)
+    {
+        if (!session('admin_id')) {
+            return redirect()->route('admin.login');
+        }
+
+        $request->validate([
+            'council_name' => 'required',
+            'council_type' => 'required',
+        ]);
+
+        DB::table('municipal_councils')->insert([
+            'council_name' => $request->council_name . ' ' . $request->council_type,
+            'created_at'   => now(),
+            'updated_at'   => now(),
+        ]);
+
+        return back()->with('success', 'Council added!');
+    }
+
+    public function updateCouncil(Request $request, $id)
+    {
+        if (!session('admin_id')) {
+            return redirect()->route('admin.login');
+        }
+
+        $request->validate(['council_name' => 'required']);
+
+        DB::table('municipal_councils')->where('m_id', $id)->update([
+            'council_name' => $request->council_name,
+            'updated_at'   => now(),
+        ]);
+
+        return back()->with('success', 'Council updated!');
+    }
+
+    // ─── LIVE TRACKING & BOUNDARY ────────────────────────────────────────────
+
+    public function saveTruckLocation(Request $request)
+    {
+        cache()->put('live_truck', [
+            'active' => $request->active,
+            'lat'    => $request->lat,
+            'lng'    => $request->lng,
+        ], 300);
+        return response()->json(['ok' => true]);
+    }
+
+    public function getTruckLocation()
+    {
+        return response()->json(cache()->get('live_truck', ['active' => false]));
+    }
+
+    public function saveBoundary(Request $request)
+    {
+        if (!session('admin_id')) {
+            return response()->json(['error' => 'Unauthorized'], 401);
+        }
+        cache()->forever('boundary_' . session('admin_m_id', 1), $request->points);
+        return response()->json(['ok' => true]);
+    }
+} 
