@@ -65,27 +65,31 @@ class AdminController extends Controller
             return redirect()->route('admin.login')->with('error', 'Please log in first.');
         }
 
+        $mId        = session('admin_m_id', 1);
         $admin      = DB::table('admins')->where('u_id', session('admin_id'))->first();
-        $councils   = DB::table('municipal_councils')->get();
-        $areas      = DB::table('areas')->get();
-        $vehicles   = DB::table('vehicles')->get();
-        $categories = DB::table('categories')->get();
-        $complaints = DB::table('complaints')->orderBy('co_id', 'desc')->get();
-        $schedules  = DB::table('schedules')->orderBy('she_id', 'desc')->get();
-        $boundary   = cache()->get('boundary_' . session('admin_m_id', 1), []);
+        $areas      = DB::table('areas')->where('m_id', $mId)->get();
+        $areaIds    = $areas->pluck('a_id');
+
+        $complaints    = DB::table('complaints')->whereIn('a_id', $areaIds)->orderByDesc('co_id')->get();
+        $schedules     = DB::table('schedules')->whereIn('a_id', $areaIds)->orderByDesc('she_id')->get();
+        $vehicles      = DB::table('vehicles')->get();
+        $routes        = DB::table('routes')->get();
+        $vehicleRoutes = DB::table('vehicle_route')->get();
+        $categories    = DB::table('categories')->get();
+        $councils      = DB::table('municipal_councils')->get();
+        $boundary      = cache()->get('boundary_' . $mId, []);
 
         $stats = [
-            'total_complaints'   => DB::table('complaints')->count(),
-            'pending_complaints' => DB::table('complaints')->where('status', 'Pending')->count(),
-            'total_vehicles'     => DB::table('vehicles')->count(),
-            'active_vehicles'    => DB::table('vehicles')->count(),
-            'total_areas'        => DB::table('areas')->count(),
-            'total_schedules'    => DB::table('schedules')->count(),
+            'total_complaints'   => $complaints->count(),
+            'pending_complaints' => $complaints->where('status', 'Pending')->count(),
+            'total_vehicles'     => $vehicles->count(),
+            'total_areas'        => $areas->count(),
+            'total_schedules'    => $schedules->count(),
         ];
 
         return view('admin.dashboard', compact(
-            'admin', 'councils', 'areas', 'vehicles',
-            'categories', 'complaints', 'schedules', 'stats', 'boundary'
+            'admin', 'complaints', 'vehicles', 'routes', 'vehicleRoutes', 'schedules',
+            'areas', 'categories', 'councils', 'stats', 'boundary'
         ));
     }
 
@@ -215,6 +219,37 @@ class AdminController extends Controller
         ]);
 
         return back()->with('success', 'Vehicle updated!');
+    }
+
+    // ─── VEHICLE ROUTES ──────────────────────────────────────────────────────
+
+    public function storeVehicleRoute(Request $request)
+    {
+        if (!session('admin_id')) {
+            return redirect()->route('admin.login');
+        }
+
+        $request->validate([
+            'v_id' => 'required',
+            'r_id' => 'required',
+        ]);
+
+        DB::table('vehicle_route')->insert([
+            'v_id' => $request->v_id,
+            'r_id' => $request->r_id,
+        ]);
+
+        return back()->with('success', 'Route assigned to vehicle!');
+    }
+
+    public function deleteVehicleRoute($id)
+    {
+        if (!session('admin_id')) {
+            return redirect()->route('admin.login');
+        }
+
+        DB::table('vehicle_route')->where('vr_id', $id)->delete();
+        return back()->with('success', 'Vehicle route removed!');
     }
 
     // ─── SCHEDULES ───────────────────────────────────────────────────────────
@@ -437,4 +472,4 @@ class AdminController extends Controller
         cache()->forever('boundary_' . session('admin_m_id', 1), $request->points);
         return response()->json(['ok' => true]);
     }
-} 
+}

@@ -442,7 +442,7 @@
         </div>
     </div>
 
-    <!-- TAB 7: COUNCILS -->
+        <!-- TAB 7: COUNCILS -->
     <div id="tab-councils" class="tab-panel">
         <h3 class="fw-bold mb-3">Municipal Councils</h3>
         <div class="card-box">
@@ -471,9 +471,13 @@
                         <td>{{ $c->m_id }}</td>
                         <td>{{ $c->council_name }}</td>
                         <td>
-                            <button class="btn btn-sm btn-outline-success" onclick="openEdit('{{ route('admin.councils.update', $c->m_id) }}', 'Edit Council', [
-                                {name:'council_name', label:'Council Name', val:'{{ $c->council_name }}'}
-                            ])">Update</button>
+                            @if($c->m_id == session('admin_m_id'))
+                                <button class="btn btn-sm btn-outline-success" onclick="openEdit('{{ route('admin.councils.update', $c->m_id) }}', 'Edit Council', [
+                                    {name:'council_name', label:'Council Name', val:'{{ $c->council_name }}'}
+                                ])">Update</button>
+                            @else
+                                <span class="text-muted small">—</span>
+                            @endif
                         </td>
                     </tr>
                 @empty

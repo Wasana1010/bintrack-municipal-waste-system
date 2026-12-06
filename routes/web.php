@@ -57,3 +57,5 @@ Route::post('/citizen/login',          [CitizenController::class, 'login'])->nam
 Route::post('/citizen/logout',         [CitizenController::class, 'logout'])->name('citizen.logout');
 Route::post('/citizen/complaints',     [CitizenController::class, 'storeComplaint'])->name('citizen.complaints.store');
 Route::post('/citizen/account/update', [CitizenController::class, 'updateAccount'])->name('citizen.account.update');
+Route::post('/admin/vehicle-routes',        [AdminController::class, 'storeVehicleRoute'])->name('admin.vehicle_routes.store');
+Route::delete('/admin/vehicle-routes/{id}', [AdminController::class, 'deleteVehicleRoute'])->name('admin.vehicle_routes.delete');
